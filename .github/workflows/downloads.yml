@@ -1,0 +1,39 @@
+name: Download counter
+
+# The README badge. GitHub forgets the downloads of a deleted release, so the
+# 25 of versions 0.1.0 to 0.1.4 are added here. The total goes to the "badges"
+# branch, which shields.io reads.
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [.github/workflows/downloads.yml]
+
+permissions:
+  contents: write
+
+jobs:
+  count:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      # 25 from the deleted releases, minus 2 test downloads of 0.1.5.
+      BASE: 23
+    steps:
+      - run: |
+          set -euo pipefail
+          now=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[].assets[].download_count' | awk '{ s += $1 } END { print s + 0 }')
+          total=$((BASE + now))
+          mkdir out && cd out
+          for pair in es:descargas en:downloads; do
+            printf '{"schemaVersion":1,"label":"%s","message":"%s","color":"7A4A28"}\n' "${pair#*:}" "$total" > "downloads-${pair%%:*}.json"
+          done
+          cat ./*.json
+          old=$(gh api "repos/$GITHUB_REPOSITORY/contents/downloads-es.json?ref=badges" -H "Accept: application/vnd.github.raw" 2>/dev/null || true)
+          if [ "$old" = "$(cat downloads-es.json)" ]; then exit 0; fi
+          git init -q -b badges
+          git add .
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Downloads: $total"
+          git push -qf "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git" badges

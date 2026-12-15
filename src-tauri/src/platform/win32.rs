@@ -11,12 +11,12 @@ use std::{
 };
 use tauri::{AppHandle, WebviewWindow};
 use windows::{
-    core::PWSTR,
+    core::{BOOL, PWSTR},
     Win32::{
         Foundation::{CloseHandle, HWND, LPARAM, LRESULT, RECT, WPARAM},
         Graphics::Gdi::{GetMonitorInfoW, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONULL},
         System::Threading::{
-            AttachThreadInput, GetCurrentProcessId, OpenProcess, QueryFullProcessImageNameW,
+            AttachThreadInput, GetCurrentProcessId, GetCurrentThreadId, OpenProcess, QueryFullProcessImageNameW,
             PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION,
         },
         UI::{
@@ -28,7 +28,8 @@ use windows::{
             WindowsAndMessaging::{
                 GetClassNameW, GetDesktopWindow, GetForegroundWindow, GetShellWindow,
                 BringWindowToTop, GetWindowLongW, GetWindowRect, GetWindowThreadProcessId, RegisterShellHookWindow,
-                RegisterWindowMessageW, IsWindow,
+                RegisterWindowMessageW, EnumWindows, GetWindowTextLengthW, IsHungAppWindow, IsIconic, IsWindow,
+                IsWindowVisible, SW_RESTORE, WS_EX_TOOLWINDOW,
                 IsZoomed, SetForegroundWindow, ShowWindow,
                 EVENT_SYSTEM_FOREGROUND, GWL_EXSTYLE, GWL_STYLE, OBJID_WINDOW,
                 SPI_SETWORKAREA, SW_HIDE, SW_SHOWNOACTIVATE, WINEVENT_OUTOFCONTEXT,
@@ -220,14 +221,18 @@ pub fn focus_last_app() -> bool {
 /// foreground thread hand focus over, so briefly share its input state.
 pub fn focus_window(win: &WebviewWindow) {
     let Ok(h) = win.hwnd() else { return };
-    let hwnd = HWND(h.0);
+    bring_forward(HWND(h.0));
+    let _ = win.set_focus();
+}
+
+fn bring_forward(hwnd: HWND) {
     unsafe {
         let fg = GetForegroundWindow();
         let fg_thread = GetWindowThreadProcessId(fg, None);
-        let our_thread = GetWindowThreadProcessId(hwnd, None);
+        let our_thread = GetCurrentThreadId();
         // Sharing input with a window that is not responding (a browser that is
         // still starting…) could freeze us with it: then just ask politely.
-        let hung = windows::Win32::UI::WindowsAndMessaging::IsHungAppWindow(fg).as_bool();
+        let hung = IsHungAppWindow(fg).as_bool();
         let attach = fg_thread != 0 && fg_thread != our_thread && !hung;
         if attach {
             let _ = AttachThreadInput(our_thread, fg_thread, true);
@@ -238,9 +243,54 @@ pub fn focus_window(win: &WebviewWindow) {
             let _ = AttachThreadInput(our_thread, fg_thread, false);
         }
     }
-    let _ = win.set_focus();
 }
 
+/// A process's main window: visible, titled and not a floating helper.
+fn main_window(pid: u32) -> Option<HWND> {
+    struct Search {
+        pid: u32,
+        found: Option<HWND>,
+    }
+    unsafe extern "system" fn check(hwnd: HWND, data: LPARAM) -> BOOL {
+        let s = unsafe { &mut *(data.0 as *mut Search) };
+        let mut pid = 0u32;
+        unsafe { GetWindowThreadProcessId(hwnd, Some(&mut pid)) };
+        let main = pid == s.pid
+            && unsafe {
+                IsWindowVisible(hwnd).as_bool()
+                    && GetWindowTextLengthW(hwnd) > 0
+                    && GetWindowLongW(hwnd, GWL_EXSTYLE) as u32 & WS_EX_TOOLWINDOW.0 == 0
+            };
+        if main {
+            s.found = Some(hwnd);
+        }
+        BOOL::from(!main) // the first one is the topmost: stop there
+    }
+    let mut s = Search { pid, found: None };
+    // "Fails" when stopped early.
+    let _ = unsafe { EnumWindows(Some(check), LPARAM(&mut s as *mut Search as isize)) };
+    s.found
+}
+
+/// The nearest of these processes with a window: where an agent is shown.
+pub fn window_owner(parents: &[u32]) -> Option<(u32, String)> {
+    parents.iter().find_map(|&pid| {
+        let exe = unsafe { exe_name(main_window(pid)?) }?;
+        // Reaching the desktop means the app itself has no window.
+        (exe != "explorer.exe").then_some((pid, exe))
+    })
+}
+
+/// Brings another app's window to the front, because the user asked for it.
+pub fn focus_process(pid: u32) {
+    let Some(hwnd) = main_window(pid) else { return };
+    unsafe {
+        if IsIconic(hwnd).as_bool() {
+            let _ = ShowWindow(hwnd, SW_RESTORE);
+        }
+    }
+    bring_forward(hwnd);
+}
 
 /// The top-level window at a screen point (physical px).
 fn root_at(x: i32, y: i32) -> HWND {
@@ -260,6 +310,11 @@ pub fn chromium_at(x: i32, y: i32) -> bool {
         let n = GetClassNameW(root_at(x, y), &mut class).max(0) as usize;
         String::from_utf16_lossy(&class[..n]).starts_with("Chrome_WidgetWin")
     }
+}
+
+/// Executable of the window at a screen point.
+pub fn exe_at(x: i32, y: i32) -> Option<String> {
+    unsafe { exe_name(root_at(x, y)) }
 }
 
 /// Whether the window at a screen point is one of ours.

@@ -120,7 +120,7 @@
   .hint {
     position: absolute;
     padding: 2px 8px;
-    font-size: 12px;
+    font-size: calc(12px + var(--text-plus));
     pointer-events: none;
   }
 

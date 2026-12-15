@@ -1,7 +1,7 @@
 //! The little acorn that appears next to the cursor after selecting text in
 //! any app (Ajustes → Comportamiento can turn it off). Touching it offers
-//! Preguntar · Resumir · Traducir · Explicar · Guardar for that text. It never
-//! takes focus and goes away on its own, or as soon as you click elsewhere.
+//! Preguntar · Resumir · Traducir · Explicar · Corregir · Formal · Guardar for
+//! that text. It never takes focus and goes away on its own, or as soon as you click elsewhere.
 //!
 //! Nothing is read when the acorn appears: the selected text is fetched only
 //! when the user picks an action (UI Automation first, so the clipboard is
@@ -84,6 +84,12 @@ fn start_windows(app: AppHandle) {
 /// A click somewhere: close the radial menu and the acorn if it was outside.
 #[cfg(windows)]
 fn on_press(app: &AppHandle, x: i32, y: i32) {
+    // Clicking in the agent's own window: you are answering it.
+    if crate::agents::insisting(app)
+        && let Some(exe) = crate::platform::exe_at(x, y)
+    {
+        crate::agents::on_visit(app, &exe);
+    }
     for label in ["menu", LABEL] {
         if popups::is_open(app, label) && !inside(app, label, x, y) {
             // The squirrel itself toggles the menu: let that click do it.
@@ -119,7 +125,8 @@ fn read_selection(exe: Option<&str>) -> Option<String> {
     clip::copy_selection(exe).map(|t| t.trim().to_string()).filter(|t| !t.is_empty())
 }
 
-/// What to do with the selected text: ask, summarize, translate, explain, save.
+/// What to do with the selected text: ask, summarize, translate, explain,
+/// correct, formal, save.
 #[tauri::command]
 pub fn selection_action(app: AppHandle, action: String) {
     popups::close(&app, LABEL);

@@ -22,17 +22,24 @@
   --ink-soft: #7a5a4e;
   --line: #3a2420;
   --shadow: rgba(58, 36, 32, 0.22);
+  /* A light edge outside the dark outline: with both, every box stands out
+     on any wallpaper (dark, light, brown or orange). */
+  --halo: #fffaf4;
+  --halo-w: 2px;
   --accent: var(--terracotta);
   --accent-ink: #fffaf4;
 
   --px: 3px; /* one "UI pixel" */
+  --text-plus: 0px; /* Ajustes → Ardilla → Tamaño del texto */
   --font: "Pixelify Sans", ui-monospace, monospace;
   --title: "Silkscreen", "Pixelify Sans", monospace;
   color-scheme: light;
 }
 
+/* Tema (Ajustes → Ardilla): automático follows Windows; claro / oscuro are
+   fixed; alto contraste is black and white with thick white outlines. */
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
+  :root:not([data-theme]) {
     --bg: #241915;
     --panel: #2f211c;
     --sunk: #3a2a24;
@@ -40,9 +47,39 @@
     --ink-soft: #c8a896;
     --line: #120c0b;
     --shadow: rgba(0, 0, 0, 0.45);
+    --halo: #f3cdb5;
     --accent-ink: #241915;
     color-scheme: dark;
   }
+}
+
+:root[data-theme="dark"] {
+  --bg: #241915;
+  --panel: #2f211c;
+  --sunk: #3a2a24;
+  --ink: #f6e6d8;
+  --ink-soft: #c8a896;
+  --line: #120c0b;
+  --shadow: rgba(0, 0, 0, 0.45);
+  --halo: #f3cdb5;
+  --accent-ink: #241915;
+  color-scheme: dark;
+}
+
+:root[data-theme="contrast"] {
+  --bg: #000;
+  --panel: #000;
+  --sunk: #262626;
+  --ink: #fff;
+  --ink-soft: #e6e6e6;
+  --line: #fff;
+  --shadow: transparent;
+  --halo: #000;
+  --accent: #ff9e6b;
+  --accent-ink: #000;
+  --terracotta-dark: #ffbf99;
+  --terracotta-light: #ff9e6b;
+  color-scheme: dark;
 }
 
 * {
@@ -56,7 +93,7 @@ body {
   background: transparent;
   color: var(--ink);
   font-family: var(--font);
-  font-size: 14px;
+  font-size: calc(14px + var(--text-plus));
   line-height: 1.35;
   -webkit-font-smoothing: none;
   user-select: none;
@@ -76,12 +113,24 @@ select {
 .px-box {
   position: relative;
   background: var(--panel);
-  margin: var(--px);
+  margin: calc(var(--px) + var(--halo-w));
+  /* --box-inset lets a box add an inner frame (e.g. a coloured notice)
+     without losing its outline and edge. The thin light edge goes just
+     outside the outline, following its notched corners. */
   box-shadow:
+    var(--box-inset, 0 0 0 0 transparent),
     0 calc(-1 * var(--px)) 0 0 var(--line),
     0 var(--px) 0 0 var(--line),
     calc(-1 * var(--px)) 0 0 0 var(--line),
     var(--px) 0 0 0 var(--line),
+    0 calc(-1 * var(--px) - var(--halo-w)) 0 0 var(--halo),
+    0 calc(var(--px) + var(--halo-w)) 0 0 var(--halo),
+    calc(-1 * var(--px) - var(--halo-w)) 0 0 0 var(--halo),
+    calc(var(--px) + var(--halo-w)) 0 0 0 var(--halo),
+    var(--halo-w) var(--halo-w) 0 0 var(--halo),
+    calc(-1 * var(--halo-w)) var(--halo-w) 0 0 var(--halo),
+    var(--halo-w) calc(-1 * var(--halo-w)) 0 0 var(--halo),
+    calc(-1 * var(--halo-w)) calc(-1 * var(--halo-w)) 0 0 var(--halo),
     0 calc(2 * var(--px)) 0 0 var(--shadow);
 }
 
@@ -97,7 +146,7 @@ select {
 
 .title {
   font-family: var(--title);
-  font-size: 13px;
+  font-size: calc(13px + var(--text-plus));
   letter-spacing: 0.5px;
   text-transform: uppercase;
 }
@@ -202,7 +251,7 @@ select {
   padding: 1px 6px;
   background: var(--cream);
   color: #3a2420;
-  font-size: 12px;
+  font-size: calc(12px + var(--text-plus));
   box-shadow:
     0 -2px 0 0 var(--line),
     0 2px 0 0 var(--line),

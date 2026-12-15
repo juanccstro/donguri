@@ -1,4 +1,6 @@
 mod actions;
+mod agent_hooks;
+mod agents;
 mod ai;
 mod capture;
 mod clip;
@@ -112,6 +114,10 @@ pub fn run() {
             ai::chat_stop,
             integrations::integration_status,
             integrations::integration_set,
+            agents::agents_status,
+            agents::agents_attend,
+            agents::agent_links,
+            agents::agent_link,
             prefs::get_settings,
             prefs::set_setting,
             prefs::reset_shortcuts,
@@ -143,6 +149,7 @@ pub fn run() {
             actions::init(handle);
             pomodoro::init(handle);
             ai::init(handle);
+            agents::init(handle);
             presence::init(handle)?;
             menus::init_tray(handle)?;
             shortcuts::init(handle);

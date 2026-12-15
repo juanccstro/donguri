@@ -10,7 +10,7 @@ pub const LABEL: &str = "aviso";
 
 #[derive(Serialize, Clone, Default)]
 pub struct Notice {
-    /// "ok" | "warn" | "answer" | "info"
+    /// "ok" | "warn" | "answer" | "info" | "agent-ask" | "agent-done" | "agent-failed"…
     pub kind: String,
     pub text: String,
     pub id: u64,
@@ -38,13 +38,22 @@ fn show_with(app: &AppHandle, kind: &str, text: &str, acorn: Option<i64>) {
         *n = Notice { kind: kind.into(), text: text.into(), id: n.id + 1, acorn };
         n.clone()
     };
-    if kind != "ok" && kind != "saved" {
+    // Pomodoro and agents play their own animation.
+    let own = kind == "pomo" || kind.starts_with("agent");
+    if kind != "ok" && kind != "saved" && !own {
         presence::animate(app, if kind == "warn" { "error" } else { "alert" });
     }
     let extra = if acorn.is_some() { 150.0 } else { 0.0 };
     let w = (text.chars().count() as f64 * 7.0 + 52.0 + extra).clamp(80.0, 300.0 + extra);
     popups::open(app, Spec { label: LABEL, url: "aviso", w, h: 40.0, focusable: false, place: Place::Beside });
     let _ = app.emit_to(LABEL, "notice", notice);
+}
+
+/// Closes the bubble if it is (still) that kind of notice.
+pub fn close_if(app: &AppHandle, kind: &str) {
+    if app.state::<Mutex<Notice>>().lock().is_ok_and(|n| n.kind == kind) {
+        popups::close(app, LABEL);
+    }
 }
 
 /// Tells open windows (Kura, picker) that nests or acorns changed.

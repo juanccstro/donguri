@@ -203,10 +203,7 @@
 <div class="wrap" bind:this={box} data-tail={tail.edge}>
   <div class="px-box panel">
     {#if tail.edge}
-      <Beak
-        edge={tail.edge}
-        offset={tail.edge === "bottom" || tail.edge === "top" ? Math.min(Math.max(tail.x - 7, 16), 236) : Math.min(Math.max(tail.y - 7, 16), 260)}
-      />
+      <Beak {tail} />
     {/if}
     <div class="head">
       <Icon name={contextMode ? "paste" : "acorn"} size={18} />
@@ -284,7 +281,7 @@
   }
   .wrap {
     display: inline-block;
-    width: 270px;
+    width: calc(270px + 14 * var(--text-plus));
     padding: 6px;
   }
   .wrap[data-tail="bottom"] { padding-bottom: 16px; }
@@ -310,7 +307,7 @@
   }
 
   .modes .btn {
-    font-size: 12px;
+    font-size: calc(12px + var(--text-plus));
     flex: 1;
     justify-content: center;
   }
@@ -334,7 +331,7 @@
   }
 
   .small {
-    font-size: 12px;
+    font-size: calc(12px + var(--text-plus));
   }
 
   .list {
@@ -375,7 +372,7 @@
   }
 
   .tag {
-    font-size: 11px;
+    font-size: calc(11px + var(--text-plus));
     color: var(--ink-soft);
   }
 

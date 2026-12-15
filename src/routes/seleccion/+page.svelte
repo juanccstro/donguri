@@ -21,6 +21,8 @@
     { id: "summarize", icon: "paste", label: "summarize" },
     { id: "translate", icon: "globe", label: "translate" },
     { id: "explain", icon: "star", label: "explain" },
+    { id: "correct", icon: "pencil", label: "correct" },
+    { id: "formal", icon: "tie", label: "formal" },
     { id: "save", icon: "acorn", label: "sel_save" },
   ];
 
@@ -139,7 +141,15 @@
       0 -2px 0 0 var(--line),
       0 2px 0 0 var(--line),
       -2px 0 0 0 var(--line),
-      2px 0 0 0 var(--line);
+      2px 0 0 0 var(--line),
+      0 -3px 0 0 var(--halo),
+      0 3px 0 0 var(--halo),
+      -3px 0 0 0 var(--halo),
+      3px 0 0 0 var(--halo),
+      1px 1px 0 0 var(--halo),
+      -1px 1px 0 0 var(--halo),
+      1px -1px 0 0 var(--halo),
+      -1px -1px 0 0 var(--halo);
     opacity: 0.85;
     animation: pop 100ms steps(2) both;
   }
@@ -149,7 +159,8 @@
   }
 
   .bar {
-    display: flex;
+    display: grid;
+    grid-template-columns: repeat(4, auto);
     gap: 0;
     padding: 2px;
     white-space: nowrap;
@@ -157,9 +168,10 @@
   }
 
   .act {
-    font-size: 12px;
+    font-size: calc(12px + var(--text-plus));
     gap: 4px;
     margin: 0;
+    justify-content: flex-start;
   }
 
   @keyframes pop {

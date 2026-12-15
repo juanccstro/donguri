@@ -484,7 +484,7 @@
   }
 
   .count {
-    font-size: 11px;
+    font-size: calc(11px + var(--text-plus));
     opacity: 0.75;
   }
 
@@ -528,7 +528,7 @@
     gap: 2px;
     padding: 6px 8px;
     border-bottom: 2px solid var(--sunk);
-    font-size: 12px;
+    font-size: calc(12px + var(--text-plus));
   }
 
   .nest-title {
@@ -603,7 +603,7 @@
   }
 
   .snippet {
-    font-size: 12px;
+    font-size: calc(12px + var(--text-plus));
     color: var(--ink-soft);
     display: -webkit-box;
     -webkit-line-clamp: 2;
@@ -613,7 +613,7 @@
   }
 
   .small {
-    font-size: 11px;
+    font-size: calc(11px + var(--text-plus));
   }
 
   .empty {
@@ -630,7 +630,7 @@
 
   .detail h3 {
     margin: 0 0 2px;
-    font-size: 15px;
+    font-size: calc(15px + var(--text-plus));
   }
 
   .detail img {
@@ -643,7 +643,7 @@
     white-space: pre-wrap;
     word-break: break-word;
     font-family: var(--font);
-    font-size: 13px;
+    font-size: calc(13px + var(--text-plus));
     margin: 8px 0 0;
   }
 
@@ -683,7 +683,7 @@
     min-height: 120px;
     resize: none;
     font-family: var(--font);
-    font-size: 13px;
+    font-size: calc(13px + var(--text-plus));
     line-height: 1.4;
   }
 
@@ -716,7 +716,7 @@
     bottom: 20px;
     transform: translateX(-50%);
     padding: 4px 10px;
-    font-size: 12px;
+    font-size: calc(12px + var(--text-plus));
     max-width: 90%;
     overflow: hidden;
     text-overflow: ellipsis;

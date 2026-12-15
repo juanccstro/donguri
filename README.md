@@ -24,7 +24,8 @@
 
 | | |
 |---|---|
-| <img src="docs/media/icon-acorn.png" width="18" alt=""> **Bellota rápida** | Selecciona texto en cualquier app y aparece una bellotita: Preguntar, Resumir, Traducir, Explicar o Guardar. |
+| <img src="docs/media/icon-acorn.png" width="18" alt=""> **Bellota rápida** | Selecciona texto en cualquier app y aparece una bellotita: Preguntar, Resumir, Traducir, Explicar, Corregir, Tono formal o Guardar. |
+| <img src="docs/media/icon-acorn.png" width="18" alt=""> **Avisos de tus IAs** | La ardilla teclea mientras trabajan Claude Code, Codex o Cursor, celebra cuando terminan y te avisa si Claude Code o Codex necesitan tu permiso. Se activa en Ajustes → Integraciones. |
 | <img src="docs/media/icon-nest.png" width="18" alt=""> **Nidos** | Guarda textos, capturas y archivos por temas. Búscalos y pégalos como contexto donde quieras. Incluye un historial del portapapeles opcional (solo en memoria). |
 | <img src="docs/media/icon-ask.png" width="18" alt=""> **Pregunta** | Responde con tu clave de Gemini (tiene nivel gratis), Claude u OpenAI. Ve tus capturas: recorta una zona y pregúntale qué es o qué texto tiene. Sin clave, abre Claude o ChatGPT con tu texto listo para pegar. |
 | <img src="docs/media/icon-plug.png" width="18" alt=""> **Tus nidos en Claude** | Se conecta a Claude Desktop y Claude Code: escribe «usa mi nido Viaje» y los usa con tu suscripción. |
@@ -52,7 +53,7 @@ No pide permisos de administrador y se desinstala desde *Configuración → Apli
 | `Alt+Shift+Space` · `Alt+Shift+B` | Pregunta rápida · Mostrar u ocultar |
 | `Alt+Shift+A` · `Alt+Shift+V` | Capturar y preguntar · Historial del portapapeles |
 
-Todo se cambia en **Ajustes**, y la configuración inicial se repite desde *Ajustes → Ayuda*.
+Todo se cambia en **Ajustes** (colores, tema, tamaño del texto, atajos…), y la configuración inicial se repite desde *Ajustes → Ayuda*.
 
 ## Galería
 

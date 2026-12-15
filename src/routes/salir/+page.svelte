@@ -105,7 +105,7 @@
   }
 
   .small {
-    font-size: 12px;
+    font-size: calc(12px + var(--text-plus));
   }
 
   .actions {

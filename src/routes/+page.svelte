@@ -6,6 +6,13 @@
   import { renderFrames, type Edge, type Frame } from "$lib/sprite";
   import { clock, leftNow, type PomoStatus } from "$lib/pomodoro";
 
+  /** What the coding agents are up to (Claude Code, Codex, Cursor). */
+  interface AgentStatus {
+    state: "idle" | "work" | "ask";
+    working: string[];
+    asking: string[];
+  }
+
   /** She naps once the user has left the computer this long. */
   const NAP_AFTER = 5 * 60_000;
   const FADE_AFTER = 5_000;
@@ -47,9 +54,30 @@
   const resting = $derived(!!pomo?.active && pomo.phase !== "focus");
   const ticking = $derived(focusing && !pomo?.paused && pomoLevel < 5 && visible && !dragging);
 
+  // ---- Coding agents: she types on a tiny laptop while any of them works and
+  // insists (ears up, "!", holding up her acorn) while one waits for you. Two
+  // frames swapped by a CSS step animation: no timers.
+  let agents = $state<AgentStatus>({ state: "idle", working: [], asking: [] });
+
+  function onAgents(s: AgentStatus) {
+    const was = agents.state;
+    agents = s;
+    if (s.state === was) return;
+    if (s.state === "idle") scheduleAmbient();
+    else {
+      stopAmbient(); // no idle tricks meanwhile
+      asleep = false;
+      if (busy) generation++;
+    }
+    if (!loop && !dragging) frame = idleFrame();
+    if (hovering) updateTip();
+    armFade();
+  }
+
   function idleFrame(): Frame {
-    if (focusing) return `pomo${pomoLevel}` as Frame;
-    if (resting) return "rest1";
+    if (agents.state === "ask") return "ask1";
+    if (pomo?.active) return focusing ? (`pomo${pomoLevel}` as Frame) : "rest1";
+    if (agents.state === "work") return "work1";
     return asleep ? "sleep" : "base";
   }
 
@@ -79,6 +107,15 @@
 
   let tip = $state("");
   function updateTip() {
+    if (agents.state !== "idle") {
+      tip = [
+        agents.asking.length && t("agents_asking", { a: agents.asking.join(", ") }),
+        agents.working.length && t("agents_working", { a: agents.working.join(", ") }),
+      ]
+        .filter(Boolean)
+        .join("\n");
+      return;
+    }
     if (!pomo?.active) return (tip = t("squirrel_tip"));
     const phase = t(pomo.phase === "focus" ? "pomo_focus" : pomo.phase === "long" ? "pomo_long" : "pomo_break");
     tip = `Pomodoro · ${phase} · ${clock(leftNow(pomo))}${pomo.paused ? ` · ${t("pomo_paused")}` : ""}`;
@@ -182,6 +219,10 @@
         loop = null;
         await play([["alert", 350], ["leap", 160], ["crouch", 120], ["alert", 300]]);
         return;
+      case "agent-done":
+        loop = null;
+        await play([["success", 420], ["crouch", 110], ["leap", 160], ["base", 100], ["success", 650]]);
+        return;
       case "pomo-done":
         loop = null;
         await play([["success", 400], ["crouch", 110], ["leap", 160], ["success", 400], ["crouch", 110], ["leap", 160], ["success", 500]]);
@@ -203,7 +244,7 @@
   }
 
   async function ambient() {
-    if (pomo?.active) return; // the Pomodoro animation is on instead
+    if (pomo?.active || agents.state !== "idle") return; // their animation is on instead
     if (busy || dragging || loop) return scheduleAmbient();
     const idle = await invoke<number>("user_idle_ms").catch(() => 0);
     if (asleep) {
@@ -323,7 +364,7 @@
   function armFade() {
     clearTimeout(fadeTimer);
     faded = false;
-    if (fadeEnabled && !hovering) fadeTimer = setTimeout(() => (faded = true), FADE_AFTER);
+    if (fadeEnabled && !hovering && agents.state !== "ask") fadeTimer = setTimeout(() => (faded = true), FADE_AFTER);
   }
 
   function armUnpeek() {
@@ -401,7 +442,7 @@
     } else {
       invoke("drag_cancel");
       invoke("hover_paste", { on: false });
-      invoke("open_menu");
+      invoke(agents.state === "ask" ? "agents_attend" : "open_menu");
     }
   }
 
@@ -454,6 +495,7 @@
       await listen<string>("anim", (e) => animate(e.payload)),
       await listen("peek-released", () => armUnpeek()),
       await listen<PomoStatus>("pomodoro", (e) => onPomodoro(e.payload)),
+      await listen<AgentStatus>("agents", (e) => onAgents(e.payload)),
       await listen<{ visible: boolean; peeked: boolean }>("presence", (e) => {
         const wasPeeked = peeked;
         visible = e.payload.visible;
@@ -475,6 +517,7 @@
     );
     invoke("squirrel_ready");
     invoke<PomoStatus>("pomodoro_status").then(onPomodoro);
+    invoke<AgentStatus>("agents_status").then(onAgents);
   });
 
   $effect(() => {
@@ -512,12 +555,25 @@
   onanimationend={() => (peekIn = false)}
 >
   {#if frames}
-    <img src={frames[frame]} alt="Donguri" draggable="false" style:transform />
+    <img
+      class:type-base={visible && frame === "work1"}
+      class:ask-base={visible && frame === "ask1"}
+      src={frames[frame]}
+      alt="Donguri"
+      draggable="false"
+      style:transform
+    />
     {#if breathing}
       <img class="breath" src={frames.breathe} alt="" draggable="false" style:transform />
     {/if}
     {#if ticking && frame === idleFrame()}
       <img class="tick" src={frames[`pomo${pomoLevel + 1}` as Frame]} alt="" draggable="false" style:transform />
+    {/if}
+    {#if visible && frame === "work1"}
+      <img class="type" src={frames.work2} alt="" draggable="false" style:transform />
+    {/if}
+    {#if visible && frame === "ask1"}
+      <img class="ask" src={frames.ask2} alt="" draggable="false" style:transform />
     {/if}
     {#if resting && visible && frame === "rest1"}
       <img class="snooze" src={frames.rest2} alt="" draggable="false" style:transform />
@@ -555,6 +611,8 @@
 
   .breath,
   .tick,
+  .type,
+  .ask,
   .snooze {
     position: absolute;
     inset: 0;
@@ -567,6 +625,25 @@
     animation-duration: 2s;
   }
 
+  /* tapping on the laptop: calm, it may go on for long */
+  .type {
+    animation-duration: 0.7s;
+  }
+
+  /* these two frames differ in shape: the one below steps aside */
+  .type-base {
+    animation: aside 0.7s steps(1) infinite;
+  }
+
+  .ask-base {
+    animation: aside 1.1s steps(1) infinite;
+  }
+
+  /* "!" and the acorn held up, in turns */
+  .ask {
+    animation-duration: 1.1s;
+  }
+
   /* the "z" drifts while she naps */
   .snooze {
     animation-duration: 2.4s;
@@ -575,6 +652,12 @@
   @keyframes breathe {
     50% {
       opacity: 1;
+    }
+  }
+
+  @keyframes aside {
+    50% {
+      opacity: 0;
     }
   }
 

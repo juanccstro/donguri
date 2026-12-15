@@ -115,6 +115,8 @@
     padding: 8px 10px 10px;
     min-height: 0;
     overflow-y: auto; /* never cut off, even with big fonts */
+    scrollbar-width: thin;
+    scrollbar-color: var(--terracotta-light) transparent;
   }
 
   .run {
@@ -197,13 +199,14 @@
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 6px;
+    align-items: end; /* the boxes stay level when a label wraps */
   }
 
   .fields label {
     display: flex;
     flex-direction: column;
     gap: 2px;
-    font-size: 12px;
+    font-size: calc(12px + var(--text-plus));
   }
 
   .fields .field {
@@ -211,7 +214,7 @@
   }
 
   .small {
-    font-size: 12px;
+    font-size: calc(12px + var(--text-plus));
   }
 
   .muted {

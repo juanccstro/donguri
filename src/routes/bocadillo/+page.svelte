@@ -12,6 +12,7 @@
     name: string;
     count: number;
   }
+  type Quick = "summarize" | "translate" | "explain" | "correct" | "formal";
   interface AskContext {
     selection: string | null;
     words: number;
@@ -19,7 +20,7 @@
     nest: Nest | null;
     has_key: boolean;
     /** Started from the selection acorn with an action already chosen. */
-    auto: "summarize" | "translate" | "explain" | null;
+    auto: Quick | null;
     /** Without a key, questions open here. */
     handoff: "claude" | "chatgpt";
     /** A capture or saved image to ask about (data URL). */
@@ -105,6 +106,7 @@
     text = text.trim();
     if (!text || streaming) return;
     if (!ctx?.has_key) return handoff(text);
+    rewrite = false;
     error = null;
     switched = null;
     if (shown) messages.push({ role: "assistant", content: shown + queue });
@@ -141,12 +143,13 @@
     send(t(kind === "describe" ? "p_describe" : kind === "read_text" ? "p_read_text" : "p_explain_image"));
   }
 
-  function quick(kind: "summarize" | "translate" | "explain") {
-    const prompt =
-      kind === "translate"
-        ? t("p_translate", { lang: t("lang_name") })
-        : t(kind === "summarize" ? "p_summarize" : "p_explain");
+  /** The answer is your own text, rewritten: it can take its place. */
+  let rewrite = $state(false);
+
+  function quick(kind: Quick) {
+    const prompt = kind === "translate" ? t("p_translate", { lang: t("lang_name") }) : t(`p_${kind}` as const);
     send(prompt);
+    rewrite = kind === "correct" || kind === "formal";
   }
 
   // Without a key the bubble still works: it hands the question over.
@@ -220,12 +223,7 @@
 <div class="wrap" bind:this={box} data-tail={tail.edge}>
   <div class="bubble px-box">
     {#if tail.edge}
-      <Beak
-        edge={tail.edge}
-        offset={tail.edge === "bottom" || tail.edge === "top"
-          ? Math.min(Math.max(tail.x - 6, 18), 342)
-          : Math.min(Math.max(tail.y - 6, 18), 260)}
-      />
+      <Beak {tail} />
     {/if}
 
     <header>
@@ -304,6 +302,8 @@
           <button class="btn" onclick={() => quick("summarize")}>{t("summarize")}</button>
           <button class="btn" onclick={() => quick("translate")}>{t("translate")}</button>
           <button class="btn" onclick={() => quick("explain")}>{t("explain")}</button>
+          <button class="btn" onclick={() => quick("correct")}>{t("correct")}</button>
+          <button class="btn" onclick={() => quick("formal")}>{t("formal")}</button>
         </div>
       {/if}
 
@@ -311,7 +311,7 @@
         {#if !streaming}
           <div class="actions">
             <button class="btn" onclick={copy}><Icon name="copy" size={13} />{copied ? t("copied") : t("copy")}</button>
-            <button class="btn" onclick={() => invoke("paste_text", { text: answerText() })}><Icon name="paste" size={13} />{t("paste_app")}</button>
+            <button class="btn" class:primary={rewrite} onclick={() => invoke("paste_text", { text: answerText() })}><Icon name="paste" size={13} />{t(rewrite ? "replace_text" : "paste_app")}</button>
             <button class="btn" onclick={() => invoke("save_answer", { text: answerText(), title: firstQuestion.slice(0, 60) })}><Icon name="acorn" size={13} />{t("save_acorn")}</button>
             <button class="btn" onclick={() => invoke("open_in", { target: "claude", text: `${firstQuestion}\n\n${answerText()}` })}><Icon name="out" size={13} />Claude</button>
             <button class="btn" onclick={() => invoke("open_in", { target: "chatgpt", text: `${firstQuestion}\n\n${answerText()}` })}><Icon name="out" size={13} />ChatGPT</button>
@@ -372,17 +372,17 @@
   }
   .wrap {
     display: inline-block;
-    width: 380px;
+    width: calc(380px + 24 * var(--text-plus));
     padding: 6px;
   }
-  .wrap[data-tail="bottom"] { padding-bottom: 16px; }
-  .wrap[data-tail="top"] { padding-top: 16px; }
-  .wrap[data-tail="left"] { padding-left: 16px; }
-  .wrap[data-tail="right"] { padding-right: 16px; }
+  .wrap[data-tail="bottom"] { padding-bottom: 20px; }
+  .wrap[data-tail="top"] { padding-top: 20px; }
+  .wrap[data-tail="left"] { padding-left: 20px; }
+  .wrap[data-tail="right"] { padding-right: 20px; }
 
   .bubble {
     padding: 8px 10px 10px;
-    max-width: 360px;
+    max-width: calc(360px + 24 * var(--text-plus));
   }
 
   header {
@@ -397,7 +397,7 @@
   }
 
   .model {
-    font-size: 11px;
+    font-size: calc(11px + var(--text-plus));
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -412,7 +412,7 @@
   }
 
   .answer {
-    max-height: 280px;
+    max-height: calc(280px + 24 * var(--text-plus));
     margin: 4px 0 8px;
     padding-right: 4px;
     user-select: text;
@@ -420,7 +420,7 @@
 
   .q {
     color: var(--ink-soft);
-    font-size: 12px;
+    font-size: calc(12px + var(--text-plus));
     border-left: 3px solid var(--terracotta-light);
     padding-left: 6px;
     margin: 8px 0 4px;
@@ -436,14 +436,14 @@
   }
   .md :global(h4) {
     font-family: var(--title);
-    font-size: 12px;
+    font-size: calc(12px + var(--text-plus));
     margin: 8px 0 4px;
   }
   .md :global(code) {
     background: var(--sunk);
     padding: 0 3px;
     font-family: ui-monospace, monospace;
-    font-size: 12px;
+    font-size: calc(12px + var(--text-plus));
   }
   .md :global(pre) {
     background: var(--sunk);
@@ -483,7 +483,7 @@
     display: flex;
     align-items: center;
     gap: 5px;
-    font-size: 12px;
+    font-size: calc(12px + var(--text-plus));
     margin: 2px 0 6px;
   }
   .warn {
@@ -499,7 +499,7 @@
   }
 
   .actions .btn {
-    font-size: 12px;
+    font-size: calc(12px + var(--text-plus));
     padding: 3px 7px;
   }
 
@@ -517,7 +517,7 @@
   }
 
   .hint {
-    font-size: 12px;
+    font-size: calc(12px + var(--text-plus));
     margin: 2px 0 8px;
   }
 
@@ -538,7 +538,7 @@
   }
 
   .small {
-    font-size: 12px;
+    font-size: calc(12px + var(--text-plus));
   }
 
 

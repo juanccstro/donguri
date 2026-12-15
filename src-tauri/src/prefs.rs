@@ -39,6 +39,15 @@ pub fn set_setting(app: AppHandle, key: String, value: Value) -> Result<Vec<Stri
             let v = as_str()?;
             presence::update(&app, |s| s.accessory = v);
         }
+        "text_size" => {
+            let v = value.as_u64().ok_or("expected number")?.min(3) as u32;
+            presence::update(&app, |s| s.text_size = v);
+        }
+        "theme" => {
+            let v = as_str()?;
+            let v = if ["light", "dark", "contrast"].contains(&v.as_str()) { v } else { "auto".into() };
+            presence::update(&app, |s| s.theme = v);
+        }
         "lang" => {
             let v = as_str()?;
             presence::update(&app, |s| s.lang = if v == "en" { "en".into() } else { "es".into() });

@@ -191,16 +191,11 @@
     ></button>
     {#each items as item, i}
       {@const p = layout[i]}
-      <button
-        class="item"
-        style:left="{p.x - BUTTON / 2}px"
-        style:top="{p.y - BUTTON / 2}px"
-        style:animation-delay="{i * 12}ms"
-        onclick={() => pick(item.id)}
-        aria-label={t(item.label)}
-      >
-        <Icon name={item.icon} size={22} />
-      </button>
+      <span class="edge" style:left="{p.x - BUTTON / 2}px" style:top="{p.y - BUTTON / 2}px">
+        <button class="item" style:animation-delay="{i * 12}ms" onclick={() => pick(item.id)} aria-label={t(item.label)}>
+          <Icon name={item.icon} size={22} />
+        </button>
+      </span>
       <button
         class="label px-box"
         class:live={item.id === "pomodoro" && pomo?.active}
@@ -221,6 +216,17 @@
 <style>
   .ring {
     position: relative;
+  }
+
+  /* The round button is clipped to a pixel circle, so its thin light edge
+     is a drop shadow on this wrapper: it follows the circle's steps. */
+  .edge {
+    position: absolute;
+    display: block;
+    width: 44px;
+    height: 44px;
+    filter: drop-shadow(2px 0 0 var(--halo)) drop-shadow(-2px 0 0 var(--halo)) drop-shadow(0 2px 0 var(--halo))
+      drop-shadow(0 -2px 0 var(--halo));
   }
 
   .centre {
@@ -263,7 +269,7 @@
     position: absolute;
     margin: 0;
     padding: 1px 7px;
-    font-size: 12px;
+    font-size: calc(12px + var(--text-plus));
     white-space: nowrap;
     border: 0;
     cursor: pointer;
@@ -281,7 +287,7 @@
     background: var(--ok);
   }
 
-  .item:hover + .label,
+  .edge:hover + .label,
   .label:hover {
     background: var(--accent);
     color: var(--accent-ink);

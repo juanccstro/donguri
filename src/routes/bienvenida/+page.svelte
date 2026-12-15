@@ -314,19 +314,19 @@
 
   .kicker {
     margin: 0;
-    font-size: 11px;
+    font-size: calc(11px + var(--text-plus));
     color: var(--accent);
     font-family: var(--title);
   }
 
   h2 {
-    font-size: 16px;
+    font-size: calc(16px + var(--text-plus));
     margin: 2px 0 4px;
   }
 
   .head .muted {
     margin: 0;
-    font-size: 13px;
+    font-size: calc(13px + var(--text-plus));
   }
 
   .body {
@@ -342,7 +342,7 @@
   .label {
     margin: 4px 0 0;
     font-family: var(--title);
-    font-size: 11px;
+    font-size: calc(11px + var(--text-plus));
     color: var(--muted, inherit);
   }
 
@@ -417,7 +417,7 @@
   .demo {
     position: relative;
     padding: 12px 12px 44px;
-    font-size: 13px;
+    font-size: calc(13px + var(--text-plus));
   }
 
   .demo mark {
@@ -432,7 +432,7 @@
     display: flex;
     gap: 8px;
     padding: 3px 7px;
-    font-size: 11px;
+    font-size: calc(11px + var(--text-plus));
     white-space: nowrap;
   }
 
@@ -472,7 +472,7 @@
     color: var(--accent);
     cursor: pointer;
     text-decoration: underline;
-    font-size: 12px;
+    font-size: calc(12px + var(--text-plus));
   }
 
   .summary,
@@ -483,7 +483,7 @@
     display: flex;
     flex-direction: column;
     gap: 4px;
-    font-size: 13px;
+    font-size: calc(13px + var(--text-plus));
   }
 
   .summary li {
@@ -498,7 +498,7 @@
   }
 
   .small {
-    font-size: 12px;
+    font-size: calc(12px + var(--text-plus));
   }
 
   .small-btn {

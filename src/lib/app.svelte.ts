@@ -18,6 +18,8 @@ export interface Config {
   masked: boolean;
   lang: "es" | "en";
   scale: number;
+  theme: "auto" | "light" | "dark" | "contrast";
+  text_size: number;
 }
 
 export const app = $state<{ config: Config | null }>({ config: null });
@@ -30,11 +32,21 @@ export async function loadConfig(): Promise<Config> {
     started = true;
     await listen<Config>("config", (e) => {
       app.config = e.payload;
+      applyTheme(e.payload);
     });
   }
   app.config = await invoke<Config>("get_config");
   document.documentElement.lang = app.config.lang;
+  applyTheme(app.config);
   return app.config;
+}
+
+/** Text size, and Tema: no attribute follows Windows' light/dark mode (see ui.css). */
+function applyTheme(c: Config) {
+  const root = document.documentElement;
+  if (c.theme && c.theme !== "auto") root.dataset.theme = c.theme;
+  else delete root.dataset.theme;
+  root.style.setProperty("--text-plus", `${c.text_size ?? 0}px`);
 }
 
 export function t(key: Key, vars?: Record<string, string | number>): string {

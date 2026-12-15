@@ -195,3 +195,56 @@ pub fn integration_set(app: AppHandle, target: String, connect: bool) -> Result<
     }
     Ok(integration_status())
 }
+
+/// Claude Code 2.1.335 added the Interrupt hook; older ones warn about it at
+/// every start. Only if every copy found here (terminal and desktop app) is new.
+pub fn claude_code_knows_interrupt() -> bool {
+    let mut versions: Vec<Vec<u32>> = desktop_code_dirs().iter().filter_map(|d| newest_version(d)).collect();
+    if let Some(cli) = claude_cli() {
+        let mut cmd = std::process::Command::new(cli);
+        cmd.arg("--version");
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+        }
+        let out = cmd.output().map(|o| String::from_utf8_lossy(&o.stdout).into_owned()).unwrap_or_default();
+        versions.push(out.split_whitespace().next().and_then(parse_version).unwrap_or_default());
+    }
+    !versions.is_empty() && versions.iter().all(|v| *v >= vec![2, 1, 335])
+}
+
+fn parse_version(s: &str) -> Option<Vec<u32>> {
+    let v: Vec<u32> = s.split('.').map(|p| p.parse().ok()).collect::<Option<_>>()?;
+    (v.len() == 3).then_some(v)
+}
+
+/// Where Claude Desktop keeps its own copies of Claude Code.
+fn desktop_code_dirs() -> Vec<PathBuf> {
+    let mut dirs = Vec::new();
+    #[cfg(windows)]
+    {
+        if let Some(a) = std::env::var_os("APPDATA") {
+            dirs.push(PathBuf::from(a).join("Claude/claude-code"));
+        }
+        if let Some(l) = std::env::var_os("LOCALAPPDATA").map(PathBuf::from) {
+            let inside = |dir: PathBuf, rest: &str| -> Vec<PathBuf> {
+                let Ok(list) = std::fs::read_dir(dir) else { return Vec::new() };
+                let claude = |e: &std::fs::DirEntry| e.file_name().to_string_lossy().to_lowercase().starts_with("claude_");
+                list.flatten().filter(claude).map(|e| e.path().join(rest)).collect()
+            };
+            dirs.extend(inside(l.join("Claude-Data"), "claude-code"));
+            dirs.extend(inside(l.join("Packages"), "LocalCache/Roaming/Claude/claude-code"));
+        }
+    }
+    #[cfg(target_os = "macos")]
+    if let Some(h) = home() {
+        dirs.push(h.join("Library/Application Support/Claude/claude-code"));
+    }
+    dirs
+}
+
+fn newest_version(dir: &Path) -> Option<Vec<u32>> {
+    let list = std::fs::read_dir(dir).ok()?;
+    list.flatten().filter_map(|e| parse_version(&e.file_name().to_string_lossy())).max()
+}

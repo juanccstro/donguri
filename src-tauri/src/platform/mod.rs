@@ -8,7 +8,9 @@ pub mod mouse;
 #[cfg(windows)]
 mod win32;
 #[cfg(windows)]
-pub use win32::{chromium_at, focus_last_app, focus_window, idle_ms, install, ours_at, set_visible};
+pub use win32::{
+    chromium_at, exe_at, focus_last_app, focus_process, focus_window, idle_ms, install, ours_at, set_visible, window_owner,
+};
 
 #[cfg(not(windows))]
 mod fallback {
@@ -27,6 +29,13 @@ mod fallback {
         let _ = win.set_focus();
     }
 
+    /// TODO(macOS): NSRunningApplication for the agents' windows.
+    pub fn window_owner(_parents: &[u32]) -> Option<(u32, String)> {
+        None
+    }
+
+    pub fn focus_process(_pid: u32) {}
+
     /// TODO(macOS): CGEventSourceSecondsSinceLastEventType.
     pub fn idle_ms() -> u64 {
         0
@@ -37,4 +46,4 @@ mod fallback {
     }
 }
 #[cfg(not(windows))]
-pub use fallback::{focus_last_app, focus_window, idle_ms, install, set_visible};
+pub use fallback::{focus_last_app, focus_process, focus_window, idle_ms, install, set_visible, window_owner};

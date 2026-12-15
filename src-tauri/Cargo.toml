@@ -1,6 +1,6 @@
 [package]
 name = "donguri"
-version = "0.1.4"
+version = "0.1.5"
 description = "Una ardilla pixel-art que guarda tu contexto para cualquier IA"
 authors = ["juanccstro"]
 license-file = "../LICENSE"
@@ -23,7 +23,7 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 tauri = { version = "2", features = ["macos-private-api", "tray-icon"] }
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+serde_json = { version = "1", features = ["preserve_order"] }
 tauri-plugin-global-shortcut = "2.4.1"
 chrono = "0.4.45"
 tauri-plugin-single-instance = "2.5.5"
@@ -39,7 +39,7 @@ schemars = "1.2.3"
 tauri-plugin-opener = "2.7.3"
 reqwest = { version = "0.13.5", default-features = false, features = ["json", "stream", "rustls", "http2"] }
 keyring = { version = "3", features = ["windows-native", "apple-native"] }
-tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "io-std", "sync", "time"] }
+tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "io-std", "sync", "time", "net", "io-util"] }
 image = { version = "0.25.10", default-features = false, features = ["png"] }
 rmcp = { version = "3.11.0", features = ["server", "transport-io", "macros", "schemars"] }
 tauri-plugin-autostart = "2.7.0"
@@ -54,4 +54,4 @@ panic = "abort"
 strip = true
 
 [target."cfg(windows)".dependencies]
-windows = { version = "0.62", features = ["Win32_Foundation", "Win32_UI_Accessibility", "Win32_UI_WindowsAndMessaging", "Win32_Graphics_Gdi", "Win32_System_Threading", "Win32_UI_Shell", "Win32_System_Com", "Win32_System_Variant", "Win32_System_Ole", "Win32_UI_Input_KeyboardAndMouse", "Win32_System_LibraryLoader", "Win32_System_SystemInformation", "Win32_System_DataExchange", "Win32_System_Memory"] }
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_UI_Accessibility", "Win32_UI_WindowsAndMessaging", "Win32_Graphics_Gdi", "Win32_System_Threading", "Win32_UI_Shell", "Win32_System_Com", "Win32_System_Variant", "Win32_System_Ole", "Win32_UI_Input_KeyboardAndMouse", "Win32_System_LibraryLoader", "Win32_System_SystemInformation", "Win32_System_DataExchange", "Win32_System_Memory", "Win32_System_Diagnostics_ToolHelp", "Win32_System_Console"] }

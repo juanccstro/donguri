@@ -104,7 +104,7 @@
   }
   .title {
     font-family: "Silkscreen", monospace;
-    font-size: 12px;
+    font-size: calc(12px + var(--text-plus));
     letter-spacing: 1px;
     text-transform: uppercase;
   }
@@ -180,7 +180,7 @@
   .note {
     margin: 0;
     padding: 6px 10px 8px;
-    font-size: 11px;
+    font-size: calc(11px + var(--text-plus));
     line-height: 1.25;
   }
 </style>

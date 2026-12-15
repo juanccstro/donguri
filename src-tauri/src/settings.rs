@@ -99,6 +99,10 @@ pub struct Settings {
     pub mode: Mode,
     pub palette: String,
     pub accessory: String,
+    /// Window colours: "auto" (follows Windows) | "light" | "dark" | "contrast".
+    pub theme: String,
+    /// Pixels added to every text (0–3).
+    pub text_size: u32,
     /// "es" | "en"
     pub lang: String,
     pub hide_fullscreen: bool,
@@ -137,6 +141,8 @@ impl Default for Settings {
             mode: Mode::default(),
             palette: "rojiza".into(),
             accessory: "ninguno".into(),
+            theme: "auto".into(),
+            text_size: 0,
             lang: "es".into(),
             hide_fullscreen: true,
             exclude_from_capture: true,

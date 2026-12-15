@@ -38,6 +38,8 @@
     shortcuts: Record<"toggle" | "save" | "capture" | "quick" | "capture_ask" | "clipboard", string>;
     clip_history: boolean;
     clip_images: boolean;
+    theme: string;
+    text_size: number;
     update_check: boolean;
   }
   interface Provider {
@@ -72,6 +74,16 @@
   let failed = $state<string[]>([]);
   let integ = $state<{ desktop: boolean; desktop_path: string | null; code: boolean; code_cli: boolean; mcp_found: boolean } | null>(null);
   let integError = $state<string | null>(null);
+  interface AgentLink {
+    id: "claude" | "codex" | "cursor";
+    name: string;
+    found: boolean;
+    connected: boolean;
+    path: string | null;
+  }
+  let links = $state<AgentLink[]>([]);
+  let linkError = $state<string | null>(null);
+  let linking = $state(false);
   let dataFolder = $state("");
   let wipe = $state(0);
   let toast = $state<string | null>(null);
@@ -186,6 +198,18 @@
   // ---- integrations
   async function loadIntegrations() {
     integ = await invoke("integration_status");
+    links = await invoke("agent_links");
+  }
+
+  async function linkAgent(agent: AgentLink["id"], connect: boolean) {
+    linkError = null;
+    linking = true;
+    try {
+      links = await invoke("agent_link", { agent, connect });
+    } catch (e) {
+      linkError = String(e);
+    }
+    linking = false;
   }
 
   async function integration(target: "desktop" | "code", connect: boolean) {
@@ -269,6 +293,22 @@
               </button>
             {/each}
           </div>
+
+          <h4 class="title">{t("theme")}</h4>
+          <div class="seg">
+            {#each ["auto", "light", "dark", "contrast"] as th}
+              <button class="btn" class:primary={(s.theme ?? "auto") === th} onclick={() => set("theme", th)}>{t(`theme_${th}` as Key)}</button>
+            {/each}
+          </div>
+          <p class="muted small">{t("theme_d")}</p>
+
+          <h4 class="title">{t("text_size")}</h4>
+          <div class="seg">
+            {#each [0, 1, 2, 3] as n}
+              <button class="btn" class:primary={(s.text_size ?? 0) === n} onclick={() => set("text_size", n)}>{n ? `+${n}` : t("text_normal")}</button>
+            {/each}
+          </div>
+          <p class="muted small">{t("text_size_d")}</p>
 
           <h4 class="title">{t("size")}</h4>
           <div class="seg">
@@ -415,6 +455,28 @@
             <span>{t("ai_suggest_d")}</span>
           </label>
         {:else if tab === "integraciones"}
+          <h3>{t("agents_title")}</h3>
+          <p>{t("agents_intro")}</p>
+          {#each links as l (l.id)}
+            <section class="card px-box">
+              <div class="row">
+                <strong class="grow">{l.name}</strong>
+                <span class="chip" class:ok={l.connected}>{l.connected ? t("connected") : t("not_connected")}</span>
+              </div>
+              <p class="muted small">{l.found || l.connected ? t(`agents_${l.id}_d`) : t("agents_missing")}</p>
+              {#if l.found || l.connected}
+                <div class="row">
+                  {#if l.connected}
+                    <button class="btn" disabled={linking} onclick={() => linkAgent(l.id, false)}>{t("undo")}</button>
+                  {:else}
+                    <button class="btn primary" disabled={linking} onclick={() => linkAgent(l.id, true)}><Icon name="plug" size={13} />{t("connect")}</button>
+                  {/if}
+                </div>
+              {/if}
+            </section>
+          {/each}
+          {#if linkError}<p class="warn small">{linkError}</p>{/if}
+          <h3>{t("nests_title")}</h3>
           <p>{t("int_intro")}</p>
           {#if integ && !integ.mcp_found}<p class="warn small"><Icon name="warn" size={12} />{t("mcp_missing")}</p>{/if}
           {#each [["desktop", "int_desktop", "int_desktop_d"], ["code", "int_code", "int_code_d"]] as [id, name, desc]}
@@ -508,7 +570,7 @@
     flex: 1;
     min-height: 0;
     display: grid;
-    grid-template-columns: 172px 1fr;
+    grid-template-columns: calc(172px + 8 * var(--text-plus)) 1fr;
   }
 
   .tabs {
@@ -579,7 +641,7 @@
     border: 0;
     background: var(--panel);
     cursor: pointer;
-    font-size: 11px;
+    font-size: calc(11px + var(--text-plus));
     box-shadow: 0 0 0 2px var(--sunk);
   }
 
@@ -637,12 +699,12 @@
     min-width: 130px;
     justify-content: center;
     font-family: var(--title);
-    font-size: 11px;
+    font-size: calc(11px + var(--text-plus));
   }
 
   .card {
     padding: 10px 12px;
-    margin: 10px 3px 12px;
+    margin: 14px 3px 18px;
   }
 
   .models {
@@ -663,7 +725,7 @@
     background: transparent;
     text-align: left;
     cursor: pointer;
-    font-size: 12px;
+    font-size: calc(12px + var(--text-plus));
   }
 
   .mrow:hover {
@@ -692,7 +754,7 @@
 
   .cost {
     font-family: var(--title);
-    font-size: 10px;
+    font-size: calc(10px + var(--text-plus));
   }
 
   .busy {
@@ -722,11 +784,11 @@
   }
 
   .small {
-    font-size: 12px;
+    font-size: calc(12px + var(--text-plus));
   }
 
   .tiny {
-    font-size: 11px;
+    font-size: calc(11px + var(--text-plus));
     word-break: break-all;
   }
 
@@ -758,7 +820,7 @@
   .help ul {
     margin: 0 0 6px;
     padding-left: 18px;
-    font-size: 13px;
+    font-size: calc(13px + var(--text-plus));
   }
 
   .help li {
@@ -771,6 +833,6 @@
     bottom: 20px;
     transform: translateX(-50%);
     padding: 4px 10px;
-    font-size: 12px;
+    font-size: calc(12px + var(--text-plus));
   }
 </style>

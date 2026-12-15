@@ -508,6 +508,10 @@ pub fn on_foreground(
     presentation: bool,
     new_window: bool,
 ) {
+    let arrived = exe.clone().filter(|_| state(app).foreground_exe != exe);
+    if let Some(exe) = arrived {
+        crate::agents::on_visit(app, &exe);
+    }
     {
         let mut st = state(app);
         let unchanged = st.foreground_exe == exe
@@ -563,6 +567,8 @@ pub struct Config {
     masked: bool,
     lang: String,
     scale: u32,
+    theme: String,
+    text_size: u32,
 }
 
 fn config(st: &State) -> Config {
@@ -576,6 +582,8 @@ fn config(st: &State) -> Config {
         masked: s.private_mode,
         lang: s.lang.clone(),
         scale: s.scale,
+        theme: s.theme.clone(),
+        text_size: s.text_size.min(3),
     }
 }
 
@@ -735,8 +743,9 @@ pub fn peek(app: AppHandle, pinned: Option<bool>) {
 #[tauri::command]
 pub fn unpeek(app: AppHandle) {
     {
-        if crate::popups::any_open(&app) {
-            return; // she stays out while one of her windows is open
+        // She stays out while one of her windows is open or an agent needs you.
+        if crate::popups::any_open(&app) || crate::agents::insisting(&app) {
+            return;
         }
         let mut st = state(&app);
         if st.drag.is_some() || st.pinned {
@@ -749,6 +758,9 @@ pub fn unpeek(app: AppHandle) {
 
 /// An action that started from a pinned peek has finished: let her hide again.
 pub fn release_peek(app: &AppHandle) {
+    if crate::agents::insisting(app) {
+        return; // an agent still needs you: later
+    }
     state(app).pinned = false;
     let _ = app.emit_to(SQUIRREL, "peek-released", ());
 }

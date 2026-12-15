@@ -26,7 +26,8 @@
 
 | | |
 |---|---|
-| <img src="docs/media/icon-acorn.png" width="18" alt=""> **Quick acorn** | Select text in any app and a tiny acorn appears: Ask, Summarize, Translate, Explain or Save. |
+| <img src="docs/media/icon-acorn.png" width="18" alt=""> **Quick acorn** | Select text in any app and a tiny acorn appears: Ask, Summarize, Translate, Explain, Proofread, Make formal or Save. |
+| <img src="docs/media/icon-acorn.png" width="18" alt=""> **Alerts from your AIs** | The squirrel types while Claude Code, Codex or Cursor work, cheers when they finish and calls you if Claude Code or Codex need your permission. Turn it on in Settings → Integrations. |
 | <img src="docs/media/icon-nest.png" width="18" alt=""> **Nests** | Save text, screenshots and files by topic. Search them and paste them as context anywhere. Includes an optional clipboard history (memory only). |
 | <img src="docs/media/icon-ask.png" width="18" alt=""> **Ask** | Answers with your Gemini (free tier), Claude or OpenAI key. It sees your captures: crop an area and ask what it is or what text it holds. With no key, it opens Claude or ChatGPT with your text ready to paste. |
 | <img src="docs/media/icon-plug.png" width="18" alt=""> **Your nests in Claude** | Connects to Claude Desktop and Claude Code: type “use my Trip nest” and it uses them with your subscription. |
@@ -54,7 +55,7 @@ No admin rights needed; uninstall from *Settings → Apps*.
 | `Alt+Shift+Space` · `Alt+Shift+B` | Quick question · Show or hide |
 | `Alt+Shift+A` · `Alt+Shift+V` | Capture and ask · Clipboard history |
 
-Everything can be changed in **Settings**; repeat the first setup from *Settings → Help*.
+Everything can be changed in **Settings** (colours, theme, text size, shortcuts…); repeat the first setup from *Settings → Help*.
 
 ## Gallery
 

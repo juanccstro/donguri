@@ -19,3 +19,6 @@ docs/SPEC.md
 
 # Stray captures
 /*.png
+
+# The installer ready to publish (kept local)
+/instalador/

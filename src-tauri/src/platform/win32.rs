@@ -30,7 +30,7 @@ use windows::{
                 BringWindowToTop, GetWindowLongW, GetWindowRect, GetWindowThreadProcessId, RegisterShellHookWindow,
                 RegisterWindowMessageW, EnumWindows, GetWindowTextLengthW, IsHungAppWindow, IsIconic, IsWindow,
                 IsWindowVisible, SW_RESTORE, WS_EX_TOOLWINDOW,
-                IsZoomed, SetForegroundWindow, ShowWindow,
+                IsZoomed, SetForegroundWindow, SetWindowPos, ShowWindow, SWP_NOACTIVATE, SWP_NOZORDER,
                 EVENT_SYSTEM_FOREGROUND, GWL_EXSTYLE, GWL_STYLE, OBJID_WINDOW,
                 SPI_SETWORKAREA, SW_HIDE, SW_SHOWNOACTIVATE, WINEVENT_OUTOFCONTEXT,
                 WINEVENT_SKIPOWNPROCESS, WM_DISPLAYCHANGE, WM_SETTINGCHANGE, WS_CAPTION, WS_EX_NOACTIVATE,
@@ -80,6 +80,15 @@ pub fn set_visible(win: &WebviewWindow, visible: bool) {
     if let Ok(hwnd) = win.hwnd() {
         unsafe {
             let _ = ShowWindow(HWND(hwnd.0), if visible { SW_SHOWNOACTIVATE } else { SW_HIDE });
+        }
+    }
+}
+
+/// Moves and resizes in a single step, so she does not jump in between.
+pub fn set_rect(win: &WebviewWindow, x: i32, y: i32, w: u32, h: u32) {
+    if let Ok(hwnd) = win.hwnd() {
+        unsafe {
+            let _ = SetWindowPos(HWND(hwnd.0), None, x, y, w as i32, h as i32, SWP_NOZORDER | SWP_NOACTIVATE);
         }
     }
 }

@@ -23,8 +23,9 @@ def build(frame, extra=()):
     for name in extra:
         layer = data["overlays"].get(name) or data["accessories"][name]
         colors.update(layer.get("colors", {}))
+        dx, dy = f.get("head", (0, 0))
         for x, y, ch in layer["pixels"]:
-            rows[y][x] = ch
+            rows[y + dy][x + dx] = ch
     if "shift" in f:
         s = f["shift"]
         for y in range(s["from"], s["to"] + 1):

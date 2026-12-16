@@ -5,6 +5,7 @@
 //! from commands, menu events, OS hooks or one-shot timers.
 
 use crate::{
+    flight::{self, Flight, Kind, Trail},
     menus, platform,
     settings::{Edge, Mode, Placement, Settings},
 };
@@ -12,7 +13,11 @@ use chrono::{Duration, Local, NaiveTime, TimeZone};
 use serde::Serialize;
 use std::{
     path::PathBuf,
-    sync::{Mutex, MutexGuard},
+    sync::{
+        atomic::{AtomicU64, Ordering},
+        Mutex, MutexGuard,
+    },
+    time::Instant,
 };
 use tauri::{
     AppHandle, Emitter, Manager, Monitor, PhysicalPosition, PhysicalRect, PhysicalSize,
@@ -28,10 +33,37 @@ const ART: u32 = 16;
 const ACORN_LONG: u32 = 8;
 const ACORN_OUT: u32 = 5;
 
+/// Her window, in art pixels: its size and where she stands in it. It only
+/// grows while there is something to draw around her, because the empty part
+/// of a window still catches clicks. The page knows these sizes too
+/// (`+page.svelte`).
+#[derive(Clone, Copy)]
+struct Canvas {
+    w: u32,
+    h: u32,
+    x: u32,
+    y: u32,
+}
+
+const FIT: Canvas = Canvas { w: ART, h: ART, x: 0, y: 0 };
+/// Wings or parachute.
+const AIR: Canvas = Canvas { w: 36, h: 34, x: 10, y: 15 };
+
+/// Room for the "z"s, away from the edge she sleeps on.
+fn nap_canvas(edge: Edge) -> Canvas {
+    match edge {
+        Edge::Bottom => Canvas { w: 16, h: 26, x: 0, y: 10 },
+        Edge::Top => Canvas { w: 16, h: 26, x: 0, y: 0 },
+        Edge::Left => Canvas { w: 26, h: 16, x: 0, y: 0 },
+        Edge::Right => Canvas { w: 26, h: 16, x: 10, y: 0 },
+    }
+}
+
 #[derive(Clone)]
 struct Drag {
     cursor: PhysicalPosition<f64>,
     window: PhysicalPosition<i32>,
+    trail: Trail,
 }
 
 /// Where the squirrel actually is right now (may differ from the preferred
@@ -62,6 +94,8 @@ pub struct State {
     tab_pending: bool,
     drag: Option<Drag>,
     current: Option<Current>,
+    /// Where she stands inside her window (see `Canvas`), in pixels.
+    inset: (i32, i32),
     hide_generation: u64,
 }
 
@@ -126,6 +160,7 @@ pub fn init(app: &AppHandle) -> tauri::Result<()> {
         tab_pending: false,
         drag: None,
         current: None,
+        inset: (0, 0),
         hide_generation: 0,
     }));
 
@@ -184,8 +219,36 @@ fn edge_position(m: &Monitor, p: Placement, size: u32) -> PhysicalPosition<i32> 
     PhysicalPosition::new(x, y)
 }
 
+/// Where she is on screen, whatever the size of her window.
+fn standing(app: &AppHandle, win: &WebviewWindow) -> Option<PhysicalPosition<i32>> {
+    let pos = win.outer_position().ok()?;
+    let inset = state(app).inset;
+    Some(PhysicalPosition::new(pos.x + inset.0, pos.y + inset.1))
+}
+
+/// Gives her window another size without moving her (she stays at `at`).
+fn set_canvas(app: &AppHandle, win: &WebviewWindow, at: PhysicalPosition<i32>, unit: u32, canvas: Canvas) {
+    let inset = ((canvas.x * unit) as i32, (canvas.y * unit) as i32);
+    state(app).inset = inset;
+    platform::set_rect(win, at.x - inset.0, at.y - inset.1, canvas.w * unit, canvas.h * unit);
+}
+
+/// Back to a window of her own size, wherever she is.
+fn fit(app: &AppHandle, win: &WebviewWindow) {
+    let inset = state(app).inset;
+    if inset == (0, 0) && win.outer_size().is_ok_and(|s| s.width == s.height) {
+        return;
+    }
+    let Some(unit) = state(app).current.as_ref().map(|c| c.unit) else { return };
+    if let Some(at) = standing(app, win) {
+        set_canvas(app, win, at, unit, FIT);
+    }
+}
+
 fn apply(app: &AppHandle, monitor: &Monitor, placement: Placement) {
     let Some(win) = squirrel(app) else { return };
+    MOTION.fetch_add(1, Ordering::SeqCst); // whatever was moving her is over
+    fit(app, &win);
     let scale_factor = monitor.scale_factor();
     let unit = unit_for(state(app).settings.scale, scale_factor);
     let size = ART * unit;
@@ -202,6 +265,7 @@ fn apply(app: &AppHandle, monitor: &Monitor, placement: Placement) {
         unit,
         scale_factor,
     });
+    let _ = app.emit_to(SQUIRREL, "flight", None::<Air>);
     let _ = app.emit_to(SQUIRREL, "posture", placement.edge);
     place_tab(app);
 }
@@ -213,9 +277,10 @@ fn monitor_by_name(app: &AppHandle, name: &str) -> Option<Monitor> {
         .find(|m| monitor_name(m) == name)
 }
 
-/// Snaps to the nearest edge of the monitor under the squirrel's center and
-/// remembers that spot for that monitor.
-fn snap(app: &AppHandle) -> Option<Edge> {
+/// Let go: close to an edge she sticks to it and remembers that spot for that
+/// monitor; anywhere else she flies back to the one she came from, with wings
+/// if she was thrown or with a parachute if she was just dropped.
+fn release(app: &AppHandle, velocity: (f64, f64)) -> Option<Edge> {
     let win = squirrel(app)?;
     let (pos, size) = (win.outer_position().ok()?, win.outer_size().ok()?);
     let (cx, cy) = (pos.x + size.width as i32 / 2, pos.y + size.height as i32 / 2);
@@ -228,20 +293,32 @@ fn snap(app: &AppHandle) -> Option<Edge> {
 
     let (x0, y0, w, h) = work_area(&monitor);
     let s = (ART * unit_for(state(app).settings.scale, monitor.scale_factor())) as i32;
-    let distances = [
-        (Edge::Bottom, y0 + h - cy),
-        (Edge::Top, cy - y0),
-        (Edge::Left, cx - x0),
-        (Edge::Right, x0 + w - cx),
+    // Distance from her middle to each edge, and how fast she goes away from it.
+    let edges = [
+        (Edge::Bottom, y0 + h - cy, -velocity.1),
+        (Edge::Top, cy - y0, velocity.1),
+        (Edge::Left, cx - x0, velocity.0),
+        (Edge::Right, x0 + w - cx, -velocity.0),
     ];
-    let edge = distances.iter().min_by_key(|(_, d)| d.abs()).map_or(Edge::Bottom, |(e, _)| *e);
+    let (edge, distance, away) = edges.into_iter().min_by_key(|(_, d, _)| d.abs())?;
+    let scale = monitor.scale_factor();
+    let thrown = flight::is_throw(velocity, scale);
+    let near = distance - s / 2 <= s * 5 / 4 && !(thrown && away > velocity.0.hypot(velocity.1) * 0.5);
+
+    let home = state(app).current.clone();
+    let home = home.and_then(|c| monitor_by_name(app, &c.monitor).map(|m| (m, c.placement)));
+    if let (false, Some((monitor, placement))) = (near, home) {
+        let kind = if thrown { Kind::Glide } else { Kind::Chute };
+        fly(app, &win, kind, velocity, monitor, placement);
+        return Some(placement.edge);
+    }
+
     let along = if edge.horizontal() {
         (cx - s / 2 - x0) as f64 / (w - s).max(1) as f64
     } else {
         (cy - s / 2 - y0) as f64 / (h - s).max(1) as f64
     }
     .clamp(0.0, 1.0);
-
     let placement = Placement { edge, along };
     let name = monitor_name(&monitor);
     {
@@ -250,50 +327,128 @@ fn snap(app: &AppHandle) -> Option<Edge> {
         st.settings.preferred_monitor = Some(name);
         st.save();
     }
-    glide(app, &win, pos, edge_position(&monitor, placement, s as u32), monitor, placement);
+    settle(app, &win, pos, edge_position(&monitor, placement, s as u32), monitor, placement);
     Some(edge)
 }
 
-/// Bumped by every drag: a glide still running when a new drag starts stops.
-static GLIDE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+/// Bumped by everything that moves her: an older movement still running stops.
+static MOTION: AtomicU64 = AtomicU64::new(0);
 
-/// After a drag she falls toward the edge (speeding up, like a small drop)
-/// instead of jumping there, then sticks to it as before. ~60 fps for at
-/// most a third of a second, then nothing runs.
-fn glide(app: &AppHandle, win: &WebviewWindow, from: PhysicalPosition<i32>, to: PhysicalPosition<i32>, monitor: Monitor, placement: Placement) {
-    use std::sync::atomic::Ordering;
+/// Runs `frame` (seconds since the start, seconds since the last one) about
+/// 60 times per second until it answers `None`, then leaves her in place.
+/// Nothing runs once she has arrived.
+fn animate_window(
+    app: &AppHandle,
+    win: &WebviewWindow,
+    monitor: Monitor,
+    placement: Placement,
+    mut frame: impl FnMut(f64, f64) -> Option<(f64, f64)> + Send + 'static,
+) {
+    let generation = MOTION.fetch_add(1, Ordering::SeqCst) + 1;
+    let current = move || MOTION.load(Ordering::SeqCst) == generation;
+    let (app, win) = (app.clone(), win.clone());
+    std::thread::spawn(move || {
+        let start = Instant::now();
+        let mut last = 0.0;
+        while current() {
+            let now = start.elapsed().as_secs_f64();
+            let Some((x, y)) = frame(now, (now - last).min(0.05)) else { break };
+            last = now;
+            // Checked again on the main thread, where drags start: a late move
+            // must not land on top of one.
+            let (h, win) = (app.clone(), win.clone());
+            let _ = app.run_on_main_thread(move || {
+                if current() {
+                    let inset = state(&h).inset;
+                    let _ = win.set_position(PhysicalPosition::new(
+                        x.round() as i32 - inset.0,
+                        y.round() as i32 - inset.1,
+                    ));
+                }
+            });
+            std::thread::sleep(std::time::Duration::from_millis(15));
+        }
+        let h = app.clone();
+        let _ = app.run_on_main_thread(move || {
+            if current() {
+                apply(&h, &monitor, placement);
+            }
+        });
+    });
+}
+
+/// Let go next to an edge, she falls to it (speeding up, like a small drop)
+/// instead of jumping there.
+fn settle(app: &AppHandle, win: &WebviewWindow, from: PhysicalPosition<i32>, to: PhysicalPosition<i32>, monitor: Monitor, placement: Placement) {
     let (dx, dy) = ((to.x - from.x) as f64, (to.y - from.y) as f64);
-    let distance = (dx * dx + dy * dy).sqrt();
-    let generation = GLIDE.fetch_add(1, Ordering::SeqCst) + 1;
+    let distance = dx.hypot(dy);
     if distance < 4.0 {
         apply(app, &monitor, placement);
         return;
     }
-    let total = (90.0 + distance * 0.35).min(320.0);
-    let (app, win) = (app.clone(), win.clone());
-    std::thread::spawn(move || {
-        let start = std::time::Instant::now();
-        loop {
-            if GLIDE.load(Ordering::SeqCst) != generation {
-                return;
-            }
-            let p = (start.elapsed().as_secs_f64() * 1000.0 / total).min(1.0);
-            let e = p * p; // ease-in: it falls
-            let _ = win.set_position(PhysicalPosition::new(
-                from.x + (dx * e).round() as i32,
-                from.y + (dy * e).round() as i32,
-            ));
-            if p >= 1.0 {
-                break;
-            }
-            std::thread::sleep(std::time::Duration::from_millis(16));
-        }
-        let h = app.clone();
-        let _ = app.run_on_main_thread(move || {
-            if GLIDE.load(Ordering::SeqCst) == generation {
-                apply(&h, &monitor, placement);
-            }
+    let total = (90.0 + distance * 0.35).min(320.0) / 1000.0;
+    animate_window(app, win, monitor, placement, move |t, _| {
+        let p = t / total;
+        (p < 1.0).then_some((from.x as f64 + dx * p * p, from.y as f64 + dy * p * p))
+    });
+}
+
+/// How she looks in the air, for her page; sent only when it changes.
+#[derive(Serialize, Clone, Copy, PartialEq)]
+struct Air {
+    kind: Kind,
+    right: bool,
+    tilt: i32,
+}
+
+/// Flies home from wherever she is.
+fn fly(app: &AppHandle, win: &WebviewWindow, kind: Kind, velocity: (f64, f64), monitor: Monitor, placement: Placement) {
+    let Some(unit) = state(app).current.as_ref().map(|c| c.unit) else { return };
+    let Some(from) = standing(app, win) else { return };
+    let size = ART * unit;
+    let to = edge_position(&monitor, placement, size);
+    let screens: Vec<(f64, f64, f64, f64)> = app
+        .available_monitors()
+        .unwrap_or_default()
+        .iter()
+        .map(|m| {
+            let (p, s) = (m.position(), m.size());
+            (p.x as f64, p.y as f64, (p.x + s.width as i32) as f64, (p.y + s.height as i32) as f64)
+        })
+        .collect();
+    let mut flight = Flight::new(
+        kind,
+        (from.x as f64, from.y as f64),
+        velocity,
+        (to.x as f64, to.y as f64),
+        size as f64,
+        monitor.scale_factor(),
+    );
+    let look = move |f: &Flight| {
+        let (right, tilt) = f.attitude();
+        Air { kind, right, tilt }
+    };
+    let mut shown = look(&flight);
+    let _ = app.emit_to(SQUIRREL, "flight", Some(shown));
+    set_canvas(app, win, from, unit, AIR);
+    let h = app.clone();
+    animate_window(app, win, monitor, placement, move |_, dt| {
+        let home = flight.step(dt, |x, y| {
+            screens.iter().any(|s| x >= s.0 && y >= s.1 && x <= s.2 && y <= s.3)
         });
+        let now = look(&flight);
+        if now != shown {
+            shown = now;
+            let _ = h.emit_to(SQUIRREL, "flight", Some(now));
+        }
+        if home {
+            // Her page folds the wings or the parachute first, and only then
+            // does the window shrink: the other way round they flash.
+            let _ = h.emit_to(SQUIRREL, "flight", None::<Air>);
+            std::thread::sleep(std::time::Duration::from_millis(45));
+            return None;
+        }
+        Some(flight.drawn())
     });
 }
 
@@ -666,28 +821,55 @@ pub fn get_config(app: AppHandle) -> Config {
 
 #[tauri::command]
 pub fn drag_start(app: AppHandle) {
-    // Grabbing her mid-fall stops the fall where she is.
-    GLIDE.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    // Grabbing her in the air stops her where she is.
+    MOTION.fetch_add(1, Ordering::SeqCst);
     let Some(win) = squirrel(&app) else { return };
+    fit(&app, &win);
     if let (Ok(cursor), Ok(window)) = (app.cursor_position(), win.outer_position()) {
-        state(&app).drag = Some(Drag { cursor, window });
+        state(&app).drag = Some(Drag { cursor, window, trail: Trail::default() });
     }
 }
 
 #[tauri::command]
 pub fn drag_move(app: AppHandle) {
-    let Some(drag) = state(&app).drag.clone() else { return };
     let (Some(win), Ok(cursor)) = (squirrel(&app), app.cursor_position()) else { return };
-    let _ = win.set_position(PhysicalPosition::new(
-        drag.window.x + (cursor.x - drag.cursor.x).round() as i32,
-        drag.window.y + (cursor.y - drag.cursor.y).round() as i32,
-    ));
+    let to = {
+        let mut st = state(&app);
+        let Some(drag) = st.drag.as_mut() else { return };
+        drag.trail.push(Instant::now(), cursor.x, cursor.y);
+        PhysicalPosition::new(
+            drag.window.x + (cursor.x - drag.cursor.x).round() as i32,
+            drag.window.y + (cursor.y - drag.cursor.y).round() as i32,
+        )
+    };
+    let _ = win.set_position(to);
 }
 
 #[tauri::command]
 pub fn drag_end(app: AppHandle) -> Edge {
-    state(&app).drag = None;
-    snap(&app).unwrap_or_default()
+    let drag = state(&app).drag.take();
+    let velocity = drag.map_or((0.0, 0.0), |mut d| {
+        if let Ok(c) = app.cursor_position() {
+            d.trail.push(Instant::now(), c.x, c.y);
+        }
+        d.trail.velocity()
+    });
+    release(&app, velocity).unwrap_or_default()
+}
+
+/// Makes room for the "z"s while she sleeps on her edge, or takes it back.
+#[tauri::command]
+pub fn nap(app: AppHandle, on: bool) {
+    let Some(win) = squirrel(&app) else { return };
+    let Some(cur) = state(&app).current.clone() else { return };
+    let Some(monitor) = monitor_by_name(&app, &cur.monitor) else { return };
+    let at = edge_position(&monitor, cur.placement, ART * cur.unit);
+    // Only at home: in the air or in someone's hand her window is busy.
+    let held = state(&app).drag.is_some();
+    if held || standing(&app, &win) != Some(at) {
+        return;
+    }
+    set_canvas(&app, &win, at, cur.unit, if on { nap_canvas(cur.placement.edge) } else { FIT });
 }
 
 /// Moves one art pixel along the current edge. Returns false at the end of it.
@@ -825,10 +1007,22 @@ pub fn squirrel_ready(app: AppHandle) {
     emit_config(&app);
 }
 
-/// A press that turned out to be a click, not a drag.
+/// A press that turned out to be a click, not a drag. True if it caught her
+/// in the air: she just goes on home, by parachute.
 #[tauri::command]
-pub fn drag_cancel(app: AppHandle) {
+pub fn drag_cancel(app: AppHandle) -> bool {
     state(&app).drag = None;
+    let Some(win) = squirrel(&app) else { return false };
+    let Some(cur) = state(&app).current.clone() else { return false };
+    let Some(monitor) = monitor_by_name(&app, &cur.monitor) else { return false };
+    let home = edge_position(&monitor, cur.placement, ART * cur.unit);
+    let Some(at) = standing(&app, &win) else { return false };
+    if (at.x - home.x).abs() + (at.y - home.y).abs() < (ART * cur.unit) as i32 / 2 {
+        apply(&app, &monitor, cur.placement);
+        return false;
+    }
+    fly(&app, &win, Kind::Chute, (0.0, 0.0), monitor, cur.placement);
+    true
 }
 
 /// The hidden-mode acorn's page has loaded: size, place and show it.

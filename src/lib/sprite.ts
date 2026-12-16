@@ -23,6 +23,8 @@ interface FrameDef {
   rows?: Record<string, string>;
   pixels?: Pixel[];
   shift?: { from: number; to: number; dx: number };
+  /** Where the head is, relative to the base: accessories follow it. */
+  head?: [number, number];
 }
 
 export interface Look {
@@ -51,20 +53,25 @@ function paint(rows: string[][], colors: Record<string, string>): string {
   return canvas.toDataURL("image/png");
 }
 
-function applyLayer(rows: string[][], colors: Record<string, string>, layer: Layer) {
-  Object.assign(colors, layer.colors ?? {});
-  for (const [x, y, ch] of layer.pixels) rows[y][x] = ch;
+/** Colours for one look, with everything she wears drawn on `rows`. */
+function dress(rows: string[][], look: Look, [dx, dy]: [number, number] = [0, 0]): Record<string, string> {
+  const colors: Record<string, string> = { ...data.common, ...data.palettes[look.palette] };
+  const wear = (layer: unknown) => {
+    const { colors: own, pixels } = layer as Layer;
+    Object.assign(colors, own ?? {});
+    for (const [x, y, ch] of pixels) if (rows[y + dy]?.[x + dx]) rows[y + dy][x + dx] = ch;
+  };
+  if (look.palette === "ezo") wear(data.overlays.ezo);
+  if (look.accessory !== "ninguno") wear(data.accessories[look.accessory]);
+  if (look.masked) wear(data.overlays.mask);
+  return colors;
 }
 
 function build(name: Frame, look: Look): string {
   const def = data.frames[name] as unknown as FrameDef;
   const rows = data.base.map((r, y) => [...(def.rows?.[String(y)] ?? r)]);
   for (const [x, y, ch] of def.pixels ?? []) rows[y][x] = ch;
-
-  const colors: Record<string, string> = { ...data.common, ...data.palettes[look.palette] };
-  if (look.palette === "ezo") applyLayer(rows, colors, data.overlays.ezo as unknown as Layer);
-  if (look.accessory !== "ninguno") applyLayer(rows, colors, data.accessories[look.accessory] as unknown as Layer);
-  if (look.masked) applyLayer(rows, colors, data.overlays.mask as unknown as Layer);
+  const colors = dress(rows, look, def.head);
 
   if (def.shift) {
     const { from, to, dx } = def.shift;
@@ -82,6 +89,32 @@ export function renderFrames(look: Look): Record<Frame, string> {
     Frame,
     string
   >;
+}
+
+export interface Drawing {
+  url: string;
+  w: number;
+  h: number;
+}
+
+/** What she needs in the air (bigger than her usual 16×16) and the "z" of her naps. */
+export function renderAir(look: Look): Record<"glide1" | "glide2" | "canopy" | "z", Drawing> {
+  const wings = (rows: string[]) => {
+    const g = grid(rows);
+    return draw(g, dress(g, look));
+  };
+  const plain = (rows: string[]) => draw(grid(rows), { ...data.common, ...data.palettes.rojiza });
+  const { glide1, glide2, canopy } = data.flight;
+  return {
+    glide1: wings(glide1.rows),
+    glide2: wings(glide2.rows),
+    canopy: plain(canopy.rows),
+    z: plain(data.zzz),
+  };
+}
+
+function draw(rows: string[][], colors: Record<string, string>): Drawing {
+  return { url: paint(rows, colors), w: rows[0].length, h: rows.length };
 }
 
 /** One still frame, e.g. for previews in the settings window. */

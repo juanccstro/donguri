@@ -103,6 +103,7 @@ const es: HelpTopic[] = [
     title: "Moverla, modos y ocultarla",
     points: [
       "Arrástrala a cualquier borde: se queda pegada y recuerda su sitio en cada pantalla.",
+      "Lánzala y vuelve a su sitio planeando; suéltala lejos de los bordes y baja en un paracaídas de bellota.",
       "Modo Viva: respira y pasea. Quieta: solo parpadea. Escondida: solo asoma la bellota; haz clic en ella para que salga.",
       "Ocultar y volver: {toggle}, o clic en la bellota de la bandeja del sistema.",
       "Se esconde sola en pantalla completa y no sale en grabaciones (Ajustes → Comportamiento).",
@@ -215,6 +216,7 @@ const en: HelpTopic[] = [
     title: "Moving, modes and hiding",
     points: [
       "Drag her to any edge: she sticks to it and remembers her spot on each screen.",
+      "Throw her and she glides back to her spot; drop her far from the edges and she comes down on an acorn parachute.",
       "Lively: breathes and strolls. Still: only blinks. Hidden: only the acorn peeks out; click it to call her.",
       "Hide and bring back: {toggle}, or click the acorn in the system tray.",
       "She hides by herself in fullscreen and stays out of recordings (Settings → Behaviour).",

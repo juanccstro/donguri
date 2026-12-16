@@ -1166,6 +1166,69 @@
         "12": "....BBFFFFFFFD..",
         "13": ".....BBDFFFFD..."
       }
+    },
+    "nap1": {
+      "rows": {
+        "0": "................",
+        "1": ".............L..",
+        "2": "......K.....LF..",
+        "3": "....K.K.....DFL.",
+        "4": "....RFR....DFFL.",
+        "5": "...FFFFF...DFFFL",
+        "6": "..FFFFFFL..DFFFL",
+        "7": ".FFFFFFFL..DFFFL",
+        "8": "KBRRFFFFL..RDFFL",
+        "9": ".BBBFFFFFL.RDFFL",
+        "10": "..BBFFFFFFLFRDF.",
+        "11": ".C..BFFFFFFFFD..",
+        "12": "CCCLBFFFFFFFFD..",
+        "13": "AAAL.BBDFFFFD...",
+        "14": "AAA...BDFFFFD...",
+        "15": ".A..LLLLLLDD...."
+      },
+      "head": [
+        0,
+        2
+      ]
+    },
+    "nap2": {
+      "rows": {
+        "0": "................",
+        "1": "................",
+        "2": ".............L..",
+        "3": "......K.....LF..",
+        "4": "....K.K....DFFL.",
+        "5": "....RFR....DFFL.",
+        "6": "...FFFFF...DFFFL",
+        "7": "..FFFFFFL..DFFFL",
+        "8": ".FFFFFFFL..RDFFL",
+        "9": "KBRRFFFFFL.RDFFL",
+        "10": ".BBBFFFFFFLFRDF.",
+        "11": ".CBBFFFFFFFFFD..",
+        "12": "CCCLBFFFFFFFFFD.",
+        "13": "AAAL.BBDFFFFFD..",
+        "14": "AAA...BDFFFFD...",
+        "15": ".A..LLLLLLDD...."
+      },
+      "head": [
+        0,
+        3
+      ]
+    },
+    "hang": {
+      "rows": {
+        "3": ".LLFFFFF..LDFFL.",
+        "4": ".LFFFFFFL.LDFFL.",
+        "5": ".LFKFFFFL.LDFFFL",
+        "6": "KBBFFFFFLLLDFFFL",
+        "9": "....BFFFFFFRDFFL",
+        "10": "....BFFFFFFFRDF.",
+        "11": "....BBFFFFFFFD..",
+        "12": "....BBFFFFFFFD..",
+        "13": ".....BBDFFDFD...",
+        "14": ".....LLD.LDD....",
+        "15": ".....LL..LL....."
+      }
     }
   },
   "overlays": {
@@ -1670,5 +1733,80 @@
     ".AAAAAA.",
     "..AAAA..",
     "...AA..."
+  ],
+  "flight": {
+    "glide1": {
+      "head": [
+        0,
+        0
+      ],
+      "rows": [
+        "......K.........LL........",
+        "....K.K.......LLDL........",
+        "....RFR.....LLDDDL........",
+        "...FFFFF..LLDDDDL.........",
+        "..FFFFFFL.LDDDDDD...LL....",
+        ".FFKFFFFFFFFFFFFFF..LFFLL.",
+        "KBBFFFFFFFFFFFFFFFFLFFFFFL",
+        ".BBBFFFFFFFFFFFFFFRDFFFFFL",
+        "..BBLBBBLBBBLBBBFFRDFFFFL.",
+        ".LLLLBBBLBBBLBBBFF.DDFFL..",
+        "LL...LBBBLBBBLBBLLL..DD...",
+        "......LBBLBBBLBBL.LL......",
+        ".......LLBLBBBLL..........",
+        ".........LLLLL............"
+      ]
+    },
+    "glide2": {
+      "head": [
+        0,
+        0
+      ],
+      "rows": [
+        "......K...................",
+        "....K.K..........LL.......",
+        "....RFR.......LLLDL.......",
+        "...FFFFF....LLDDDL........",
+        "..FFFFFFL.LLDDDDDD........",
+        ".FFKFFFFFFFFFFFFFF...LLL..",
+        "KBBFFFFFFFFFFFFFFF.LLFFFL.",
+        ".BBBFFFFFFFFFFFFFFRDFFFFFL",
+        "..BBLBBBLBBBLBBBFFRDFFFFFL",
+        ".LLLLBBBLBBBLBBBFF.DFFFFL.",
+        "LL...LLBBLBBBLBBLLL.DDDL..",
+        ".......LLLBBBBLL..LL......",
+        "..........LLLL............",
+        ".........................."
+      ]
+    },
+    "canopy": {
+      "rows": [
+        ".........A..........",
+        ".........AA.........",
+        ".......CCCCCC.......",
+        ".....CCCACCCACC.....",
+        "...CCCACCCACCCACC...",
+        "..CCACCCACCCACCCACC.",
+        ".CCCCCACCCACCCACCCCC",
+        ".ACCACCCACCCACCACCA.",
+        ".AA.AAA.AAAA.AAA.AA.",
+        ".T................T.",
+        "..T..............T..",
+        "..T..............T..",
+        "...T............T...",
+        "...T............T...",
+        "....T..........T....",
+        "....T..........T....",
+        ".....T........T.....",
+        ".....T........T....."
+      ]
+    }
+  },
+  "zzz": [
+    "FFFFF",
+    "...F.",
+    "..F..",
+    ".F...",
+    "FFFFF"
   ]
 }

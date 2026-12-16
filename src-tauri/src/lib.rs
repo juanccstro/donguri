@@ -4,6 +4,7 @@ mod agents;
 mod ai;
 mod capture;
 mod clip;
+mod flight;
 mod history;
 mod i18n;
 mod integrations;
@@ -44,6 +45,7 @@ pub fn run() {
             presence::drag_move,
             presence::drag_end,
             presence::drag_cancel,
+            presence::nap,
             presence::walk_step,
             presence::walk_end,
             presence::peek,

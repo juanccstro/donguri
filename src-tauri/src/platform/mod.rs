@@ -9,7 +9,8 @@ pub mod mouse;
 mod win32;
 #[cfg(windows)]
 pub use win32::{
-    chromium_at, exe_at, focus_last_app, focus_process, focus_window, idle_ms, install, ours_at, set_visible, window_owner,
+    chromium_at, exe_at, focus_last_app, focus_process, focus_window, idle_ms, install, ours_at, set_rect, set_visible,
+    window_owner,
 };
 
 #[cfg(not(windows))]
@@ -41,9 +42,14 @@ mod fallback {
         0
     }
 
+    pub fn set_rect(win: &WebviewWindow, x: i32, y: i32, w: u32, h: u32) {
+        let _ = win.set_size(tauri::PhysicalSize::new(w, h));
+        let _ = win.set_position(tauri::PhysicalPosition::new(x, y));
+    }
+
     pub fn set_visible(win: &WebviewWindow, visible: bool) {
         let _ = if visible { win.show() } else { win.hide() };
     }
 }
 #[cfg(not(windows))]
-pub use fallback::{focus_last_app, focus_process, focus_window, idle_ms, install, set_visible, window_owner};
+pub use fallback::{focus_last_app, focus_process, focus_window, idle_ms, install, set_rect, set_visible, window_owner};
